@@ -175,13 +175,7 @@ fn background_colours(art: &[[u8; 3]], fallback: Color32) -> [[u8; 3]; 3] {
     })
 }
 
-fn paint_ambient(
-    ui: &egui::Ui,
-    rect: Rect,
-    colours: [[u8; 3]; 3],
-    dark: bool,
-    animate: bool,
-) {
+fn paint_ambient(ui: &egui::Ui, rect: Rect, colours: [[u8; 3]; 3], dark: bool, animate: bool) {
     let time = ui.input(|input| input.time) as f32;
     let phase = if animate { time * 0.15 } else { 0.0 };
     let width = rect.width();

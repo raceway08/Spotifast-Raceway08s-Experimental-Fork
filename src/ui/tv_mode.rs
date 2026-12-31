@@ -79,9 +79,8 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
             .texture(ui.ctx(), app.backend.art(), Some(uri))
             .cloned()
     });
-    let animate_background = !app.motion.reduced()
-        && artwork.is_some()
-        && now.as_ref().is_some_and(|now| now.playing);
+    let animate_background =
+        !app.motion.reduced() && artwork.is_some() && now.as_ref().is_some_and(|now| now.playing);
 
     ui.painter().rect_filled(rect, 0.0, palette.window);
     super::lucid::paint_background(
