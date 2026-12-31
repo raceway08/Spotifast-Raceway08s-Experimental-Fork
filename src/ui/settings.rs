@@ -651,8 +651,8 @@ fn custom_settings_page(app: &mut App, ui: &mut egui::Ui, needle: &str) {
                             match std::fs::remove_file(&provider.path) {
                                 Ok(()) => providers_changed = true,
                                 Err(error) => {
-                                    import_message =
-                                    Some(format!("Could not remove provider: {error}"));
+                                        import_message =
+                                        Some(format!("Could not remove provider: {error}"));
                                 }
                             }
                         }
