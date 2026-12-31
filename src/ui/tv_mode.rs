@@ -7,7 +7,7 @@ use crate::i18n::gettext;
 use crate::model::Action;
 use crate::theme::{self, Icon};
 
-use super::widgets::{self, SliderEvent, thin_slider};
+use super::widgets::{SliderEvent, thin_slider};
 
 const WINDOW_STATE: &str = "spotifast-tv-mode";
 

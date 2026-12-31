@@ -43,13 +43,18 @@ use crate::theme::{self, Icon};
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     let base_palette = app.palette;
-    app.palette = lucid::apply_art_accent(
+    let art_tint = app.now_playing_tint();
+    let reduced_motion = app.motion.reduced();
+    let artwork_background =
+        app.settings.lucid_background == crate::settings::LucidBackground::Artwork;
+    let accented_palette = lucid::apply_art_accent(
         &ctx,
         base_palette,
-        app.now_playing_tint(),
-        app.motion.reduced(),
-        app.settings.lucid_background == crate::settings::LucidBackground::Artwork,
+        art_tint,
+        reduced_motion,
+        artwork_background,
     );
+    app.palette = accented_palette;
     show_inner(app, ui);
     app.palette = base_palette;
 }
