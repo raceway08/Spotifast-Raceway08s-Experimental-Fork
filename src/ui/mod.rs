@@ -389,6 +389,10 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
             .cloned()
     });
     let reduced_motion = app.motion.reduced();
+    let animate_background = !reduced_motion
+        && artwork.is_some()
+        && !app.show_lyrics_panel
+        && app.now_playing().is_some_and(|now| now.playing);
     egui::CentralPanel::default()
         .frame(Frame::new().fill(Color32::TRANSPARENT))
         .show(ui, |ui| {
@@ -399,7 +403,7 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                 &palette,
                 &art_colours,
                 artwork.as_ref(),
-                reduced_motion,
+                animate_background,
             );
             let page = app.page().clone();
             let overview = matches!(
