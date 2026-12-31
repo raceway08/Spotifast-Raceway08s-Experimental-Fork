@@ -70,34 +70,13 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
     let artwork_url = now
         .as_ref()
         .and_then(|now| now.art_url.clone().or(now.art_small.clone()));
-    let artwork_colours = app
-        .now_playing_palette()
-        .map(|colours| colours.to_vec())
-        .unwrap_or_default();
-    let artwork = artwork_url.as_deref().and_then(|uri| {
-        app.lyrics_backdrop
-            .texture(ui.ctx(), app.backend.art(), Some(uri))
-            .cloned()
-    });
-    let animate_background =
-        !app.motion.reduced() && artwork.is_some() && now.as_ref().is_some_and(|now| now.playing);
-
-    ui.painter().rect_filled(rect, 0.0, palette.window);
-    super::lucid::paint_background(
-        ui,
-        rect,
-        &palette,
-        &artwork_colours,
-        artwork.as_ref(),
-        animate_background,
-    );
     ui.painter().rect_filled(
         rect,
         0.0,
         if palette.dark {
-            Color32::from_black_alpha(122)
+            Color32::from_black_alpha(86)
         } else {
-            Color32::from_black_alpha(76)
+            Color32::from_black_alpha(54)
         },
     );
 
@@ -117,10 +96,11 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
         Color32::from_white_alpha(220),
     );
 
-    let art_side = (rect.height() * 0.43)
-        .min(rect.width() * 0.42)
-        .clamp(150.0, 420.0);
-    body.add_space((body.available_height() * 0.035).max(8.0));
+    let art_side = (rect.height() * 0.48)
+        .min(rect.width() * 0.46)
+        .clamp(190.0, 540.0);
+    let content_height = art_side + 250.0;
+    body.add_space(((body.available_height() - content_height) * 0.5).max(8.0));
     if let Some(url) = artwork_url.as_deref() {
         body.add(egui::Image::new(url).fit_to_exact_size(Vec2::splat(art_side)));
         body.add_space(18.0);
@@ -135,10 +115,14 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
     }
 
     if let Some(now) = now.as_ref() {
-        body.label(
-            egui::RichText::new(&now.title)
-                .font(theme::bold(30.0))
-                .color(Color32::WHITE),
+        body.add(
+            egui::Label::new(
+                egui::RichText::new(&now.title)
+                    .font(theme::bold(38.0))
+                    .color(Color32::WHITE),
+            )
+            .halign(Align::Center)
+            .wrap(),
         );
         let artists = now
             .artists
@@ -146,14 +130,18 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
             .map(|artist| artist.name.as_str())
             .collect::<Vec<_>>()
             .join(", ");
-        body.label(
-            egui::RichText::new(if artists.is_empty() {
-                now.subtitle.as_str()
-            } else {
-                &artists
-            })
-            .font(theme::regular(18.0))
-            .color(Color32::from_white_alpha(210)),
+        body.add(
+            egui::Label::new(
+                egui::RichText::new(if artists.is_empty() {
+                    now.subtitle.as_str()
+                } else {
+                    &artists
+                })
+                .font(theme::regular(22.0))
+                .color(Color32::from_white_alpha(220)),
+            )
+            .halign(Align::Center)
+            .wrap(),
         );
 
         if now.duration_ms > 0 {
@@ -184,7 +172,7 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
         body.add_space(18.0);
         let enabled = now.can_control || app.is_connected();
         body.add_enabled_ui(enabled, |ui| {
-            ui.horizontal(|ui| {
+            ui.horizontal_centered(|ui| {
                 if theme::icon_button(
                     ui,
                     Icon::SkipBackFilled,
@@ -235,17 +223,21 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
             });
         });
     } else {
-        body.label(
-            egui::RichText::new(gettext(app.locale, "Nothing is playing"))
-                .font(theme::bold(26.0))
-                .color(Color32::WHITE),
+        body.add(
+            egui::Label::new(
+                egui::RichText::new(gettext(app.locale, "Nothing is playing"))
+                    .font(theme::bold(32.0))
+                    .color(Color32::WHITE),
+            )
+            .halign(Align::Center),
         );
     }
 
     body.add_space(14.0);
+    body.add_space(24.0);
     body.label(
         egui::RichText::new(gettext(app.locale, "Press T or Esc to leave TV mode"))
-            .font(theme::regular(13.0))
-            .color(Color32::from_white_alpha(190)),
+            .font(theme::regular(14.0))
+            .color(Color32::from_white_alpha(205)),
     );
 }
