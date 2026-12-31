@@ -43,11 +43,52 @@ use crate::theme::{self, Icon};
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     let base_palette = app.palette;
-    let art_tint = app.now_playing_tint();
+    let art_tint = app
+        .settings
+        .accent_from_art
+        .then(|| app.now_playing_tint())
+        .flatten();
     let reduced_motion = app.motion.reduced();
-    let accented_palette =
-        lucid::apply_art_accent(&ctx, base_palette, art_tint, reduced_motion, true);
+    let background_enabled = app.settings.album_art_background;
+    let accented_palette = lucid::apply_art_accent(
+        &ctx,
+        base_palette,
+        art_tint,
+        reduced_motion,
+        background_enabled,
+    );
     app.palette = accented_palette;
+
+    // Paint before any panels are laid out, so the same artwork fills the
+    // sidebar, page, top bar and player bar instead of only the central page.
+    let rect = ui.max_rect();
+    ui.painter().rect_filled(rect, 0.0, app.palette.window);
+    if background_enabled {
+        let art_colours = app
+            .now_playing_palette()
+            .map(|colours| colours.to_vec())
+            .unwrap_or_default();
+        let artwork_url = app
+            .now_playing()
+            .and_then(|now| now.art_url.or(now.art_small));
+        let artwork = artwork_url.as_deref().and_then(|uri| {
+            app.lyrics_backdrop
+                .texture(&ctx, app.backend.art(), Some(uri))
+                .cloned()
+        });
+        let animate = !reduced_motion
+            && artwork.is_some()
+            && app.now_playing().is_some_and(|now| now.playing);
+        lucid::paint_background(
+            ui,
+            rect,
+            &app.palette,
+            &art_colours,
+            artwork.as_ref(),
+            animate,
+        );
+    }
+
     show_inner(app, ui);
     app.palette = base_palette;
 }
@@ -376,35 +417,10 @@ fn page_tint(app: &mut App) -> Option<Color32> {
 fn central(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let tint = page_tint(app);
-    let art_colours = app
-        .now_playing_palette()
-        .map(|colours| colours.to_vec())
-        .unwrap_or_default();
-    let artwork_url = app
-        .now_playing()
-        .and_then(|now| now.art_url.or(now.art_small));
-    let artwork = artwork_url.as_deref().and_then(|uri| {
-        app.lyrics_backdrop
-            .texture(ui.ctx(), app.backend.art(), Some(uri))
-            .cloned()
-    });
-    let reduced_motion = app.motion.reduced();
-    let animate_background = !reduced_motion
-        && artwork.is_some()
-        && !app.show_lyrics_panel
-        && app.now_playing().is_some_and(|now| now.playing);
     egui::CentralPanel::default()
         .frame(Frame::new().fill(Color32::TRANSPARENT))
         .show(ui, |ui| {
             let rect = ui.max_rect();
-            lucid::paint_background(
-                ui,
-                rect,
-                &palette,
-                &art_colours,
-                artwork.as_ref(),
-                animate_background,
-            );
             let page = app.page().clone();
             let overview = matches!(
                 page,
