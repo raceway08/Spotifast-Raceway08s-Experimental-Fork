@@ -727,7 +727,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let needle = filter.trim().to_lowercase();
     ui.data_mut(|data| data.insert_temp(egui::Id::unique(SETTINGS_FILTER_ID), filter));
     ui.add_space(8.0);
-    ui.add_space(4.0);
     let dirty_id = egui::Id::unique(PLAYBACK_DIRTY_ID);
     let mut playback_dirty = ui
         .data(|data| data.get_temp::<bool>(dirty_id))
