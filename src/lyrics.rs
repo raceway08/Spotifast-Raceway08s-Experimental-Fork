@@ -1195,14 +1195,14 @@ mod tests {
     #[test]
     fn custom_provider_response_accepts_json_lrc_and_plain_text() {
         let synced = parse_provider_response(
-            r#"{"syncedLyrics":"[00:00.00]First line\\n[00:04.20]Second line"}"#,
+            r#"{"syncedLyrics":"[00:00.00]First line\n[00:04.20]Second line"}"#,
         )
         .expect("synced lyrics");
         assert!(synced.synced);
         assert_eq!(synced.lines.len(), 2);
         assert_eq!(synced.lines[1].text, "Second line");
 
-        let plain = parse_provider_response("First line\\nSecond line").expect("plain lyrics");
+        let plain = parse_provider_response("First line\nSecond line").expect("plain lyrics");
         assert!(!plain.synced);
         assert_eq!(plain.lines.len(), 2);
     }
