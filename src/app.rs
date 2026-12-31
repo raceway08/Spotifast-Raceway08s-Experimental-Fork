@@ -1649,7 +1649,7 @@ impl App {
             .last_page
             .as_deref()
             .and_then(Page::decode)
-            .filter(|page| !matches!(page, Page::Settings | Page::Queue))
+            .filter(|page| !matches!(page, Page::Settings | Page::RacewaySettings | Page::Queue))
             .unwrap_or(Page::Home);
 
         let palette = settings.fixed_palette().unwrap_or_else(Palette::dark);
@@ -4629,7 +4629,7 @@ impl App {
                     self.refresh_queue(true);
                 }
             }
-            Page::Settings => {}
+            Page::Settings | Page::RacewaySettings => {}
         }
     }
 
@@ -7740,6 +7740,7 @@ impl App {
                 }
             }
             Page::Settings => self.refresh_autostart(),
+            Page::RacewaySettings => {}
         }
     }
 
@@ -17673,6 +17674,7 @@ impl App {
             && !self.show_devices
             && !self.settings.winamp_window
             && self.page() != &Page::Settings
+            && self.page() != &Page::RacewaySettings
     }
 
     fn maybe_suggest_personal_app(&mut self) {
