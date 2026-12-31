@@ -26,7 +26,7 @@ pub(super) fn apply_art_accent(
             value
         } else {
             ctx.animate_value_with_time(
-                Id::new(("lucid-accent", axis)),
+                Id::unique(("lucid-accent", axis)),
                 f32::from(value),
                 ACCENT_FADE,
             )
@@ -74,7 +74,7 @@ pub(super) fn apply_art_accent(
         palette.overlay = with_alpha(palette.overlay, 246);
     }
 
-    let id = Id::new("lucid-applied-palette");
+    let id = Id::unique("lucid-applied-palette");
     if ctx.data(|data| data.get_temp::<Palette>(id)) != Some(palette) {
         theme::apply(ctx, &palette);
         ctx.data_mut(|data| data.insert_temp(id, palette));
@@ -122,7 +122,7 @@ pub(super) fn paint_background(
     palette: &Palette,
     art_colours: &[[u8; 3]],
     artwork: Option<&egui::TextureHandle>,
-    reduced_motion: bool,
+    animate: bool,
 ) {
     if rect.width() <= 0.0 || rect.height() <= 0.0 {
         return;
@@ -133,7 +133,7 @@ pub(super) fn paint_background(
     // is available. Until then, the album palette supplies an ambient fallback.
     if let Some(texture) = artwork {
         let time = ui.input(|input| input.time) as f32;
-        let phase = if reduced_motion { 0.0 } else { time * 0.035 };
+        let phase = if animate { time * 0.035 } else { 0.0 };
         let overscan = (rect.width().max(rect.height()) * 0.07).max(24.0);
         let image_rect = rect
             .expand(overscan)
@@ -154,10 +154,10 @@ pub(super) fn paint_background(
             },
         );
     } else {
-        paint_ambient(ui, rect, colours, palette.dark, reduced_motion);
+        paint_ambient(ui, rect, colours, palette.dark, animate);
     }
 
-    if !reduced_motion {
+    if animate {
         ui.ctx().request_repaint_after(Duration::from_millis(33));
     }
 }
@@ -180,10 +180,10 @@ fn paint_ambient(
     rect: Rect,
     colours: [[u8; 3]; 3],
     dark: bool,
-    reduced_motion: bool,
+    animate: bool,
 ) {
     let time = ui.input(|input| input.time) as f32;
-    let phase = if reduced_motion { 0.0 } else { time * 0.15 };
+    let phase = if animate { time * 0.15 } else { 0.0 };
     let width = rect.width();
     let height = rect.height();
     let centres = [
