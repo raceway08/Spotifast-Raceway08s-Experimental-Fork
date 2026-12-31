@@ -1,6 +1,6 @@
 //! Full-window TV player, separate from the lyrics display.
 
-use egui::{Align, Color32, Rect, UiBuilder, Vec2, vec2};
+use egui::{Align, Color32, UiBuilder, Vec2, vec2};
 
 use crate::app::App;
 use crate::i18n::gettext;
@@ -18,7 +18,7 @@ struct WindowRestore {
 }
 
 pub(super) fn active(ctx: &egui::Context) -> bool {
-    ctx.data(|data| data.get_temp::<WindowRestore>(egui::Id::new(WINDOW_STATE)))
+    ctx.data(|data| data.get_temp::<WindowRestore>(egui::Id::unique(WINDOW_STATE)))
         .is_some()
 }
 
@@ -38,7 +38,7 @@ pub(super) fn toggle(app: &App, ctx: &egui::Context) {
     });
     ctx.data_mut(|data| {
         data.insert_temp(
-            egui::Id::new(WINDOW_STATE),
+            egui::Id::unique(WINDOW_STATE),
             WindowRestore {
                 fullscreen,
                 maximized,
@@ -53,8 +53,8 @@ pub(super) fn toggle(app: &App, ctx: &egui::Context) {
 }
 
 pub(super) fn exit(ctx: &egui::Context) {
-    let restore = ctx.data(|data| data.get_temp::<WindowRestore>(egui::Id::new(WINDOW_STATE)));
-    ctx.data_mut(|data| data.remove::<WindowRestore>(egui::Id::new(WINDOW_STATE)));
+    let restore = ctx.data(|data| data.get_temp::<WindowRestore>(egui::Id::unique(WINDOW_STATE)));
+    ctx.data_mut(|data| data.remove::<WindowRestore>(egui::Id::unique(WINDOW_STATE)));
     if let Some(restore) = restore {
         ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(restore.fullscreen));
         if restore.maximized {
@@ -79,6 +79,9 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
             .texture(ui.ctx(), app.backend.art(), Some(uri))
             .cloned()
     });
+    let animate_background = !app.motion.reduced()
+        && artwork.is_some()
+        && now.as_ref().is_some_and(|now| now.playing);
 
     ui.painter().rect_filled(rect, 0.0, palette.window);
     super::lucid::paint_background(
@@ -87,7 +90,7 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
         &palette,
         &artwork_colours,
         artwork.as_ref(),
-        app.motion.reduced(),
+        animate_background,
     );
     ui.painter().rect_filled(
         rect,
@@ -163,7 +166,7 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
             match thin_slider(
                 &mut body,
                 &palette,
-                egui::Id::new("tv-mode-progress"),
+                egui::Id::unique("tv-mode-progress"),
                 &gettext(app.locale, "Playback position"),
                 position,
                 (body_rect.width() * 0.62).clamp(260.0, 760.0),
