@@ -15,7 +15,6 @@ use super::widgets;
 const PLAYBACK_DIRTY_ID: &str = "playback-settings-dirty";
 pub(crate) const PERSONAL_APP_FOCUS_ID: &str = "focus-personal-app-setup";
 const SETTINGS_FILTER_ID: &str = "settings-filter";
-const SETTINGS_TAB_ID: &str = "spotifast-settings-tab";
 
 use super::skin_cards::{self, Card};
 use crate::skin_previews::BUILT_IN;
@@ -684,6 +683,20 @@ fn custom_settings_page(app: &mut App, ui: &mut egui::Ui, needle: &str) {
     }
 }
 
+pub(super) fn raceway08_show(app: &mut App, ui: &mut egui::Ui) {
+    let palette = app.palette;
+    let locale = app.locale;
+    ui.add_space(8.0);
+    theme::text(
+        ui,
+        gettext(locale, "Raceway08's settings"),
+        theme::bold(28.0),
+        palette.text,
+    );
+    ui.add_space(8.0);
+    custom_settings_page(app, ui, "");
+}
+
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let locale = app.locale;
@@ -714,40 +727,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let needle = filter.trim().to_lowercase();
     ui.data_mut(|data| data.insert_temp(egui::Id::unique(SETTINGS_FILTER_ID), filter));
     ui.add_space(8.0);
-    let tab_id = egui::Id::unique(SETTINGS_TAB_ID);
-    let mut custom_tab = ui
-        .data(|data| data.get_temp::<bool>(tab_id))
-        .unwrap_or(false);
-    ui.horizontal(|ui| {
-        if theme::soft_button(
-            ui,
-            &palette,
-            None,
-            &gettext(locale, "All settings"),
-            !custom_tab,
-        )
-        .clicked()
-        {
-            custom_tab = false;
-        }
-        if theme::soft_button(
-            ui,
-            &palette,
-            None,
-            &gettext(locale, "My settings"),
-            custom_tab,
-        )
-        .clicked()
-        {
-            custom_tab = true;
-        }
-    });
-    ui.data_mut(|data| data.insert_temp(tab_id, custom_tab));
     ui.add_space(4.0);
-    if custom_tab {
-        custom_settings_page(app, ui, &needle);
-        return;
-    }
     let dirty_id = egui::Id::unique(PLAYBACK_DIRTY_ID);
     let mut playback_dirty = ui
         .data(|data| data.get_temp::<bool>(dirty_id))
