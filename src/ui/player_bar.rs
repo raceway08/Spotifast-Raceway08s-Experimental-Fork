@@ -1029,7 +1029,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
 }
 
 /// What the right of the bar always holds, in points: the volume slider and
-/// its button, the devices, queue and lyrics buttons, and the gaps.
+/// its button, the devices, queue, lyrics and TV buttons, and the gaps.
 const EXTRAS_WIDTH: f32 = 92.0 + 5.0 * (18.0 + theme::ICON_BUTTON_PAD) + 5.0 * 6.0 + 4.0;
 
 /// How many of the two window buttons, full screen first and then the mini
@@ -1474,8 +1474,13 @@ mod player_bar_tint_tests {
     /// A window too narrow for them loses the buttons, not the volume.
     #[test]
     fn the_window_buttons_go_one_at_a_time_when_the_bar_is_tight() {
-        assert_eq!(window_buttons_that_fit(400.0), 2);
-        assert_eq!(window_buttons_that_fit(300.0), 1);
-        assert_eq!(window_buttons_that_fit(200.0), 0);
+        let button = 18.0 + theme::ICON_BUTTON_PAD + 6.0;
+        let one_button = EXTRAS_WIDTH + TRANSPORT_GAP + button;
+        let two_buttons = EXTRAS_WIDTH + TRANSPORT_GAP + button * 2.0;
+
+        assert_eq!(window_buttons_that_fit(two_buttons), 2);
+        assert_eq!(window_buttons_that_fit(one_button), 1);
+        assert_eq!(window_buttons_that_fit(one_button - 0.5), 0);
+        assert_eq!(window_buttons_that_fit(300.0), 0);
     }
 }
