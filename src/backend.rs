@@ -5328,6 +5328,7 @@ impl Worker {
         let events = self.events.clone();
         let waker = self.waker.clone();
         let cache_dir = self.dirs.lyrics_cache_dir();
+        let plugins_dir = self.dirs.lyrics_plugins_dir();
         let engine = self.engine.clone();
         tokio::spawn(async move {
             // A local file's own words go first, then Spotify's: they
@@ -5347,9 +5348,11 @@ impl Worker {
             let result = match exact {
                 Some(found) => Ok(Some(found)),
                 None => match http {
-                    Ok(http) => crate::lyrics::fetch(&http, &cache_dir, &request.query)
-                        .await
-                        .map_err(|error| format!("{error:#}")),
+                    Ok(http) => {
+                        crate::lyrics::fetch(&http, &cache_dir, &plugins_dir, &request.query)
+                            .await
+                            .map_err(|error| format!("{error:#}"))
+                    },
                     Err(error) => Err(error),
                 },
             };
