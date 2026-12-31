@@ -66,10 +66,10 @@ pub(super) fn apply_art_accent(
     if translucent_surfaces {
         // Let the blurred cover show through while keeping text and controls
         // on high-contrast surfaces.
-        palette.window = with_alpha(palette.window, 174);
-        palette.panel = with_alpha(palette.panel, 202);
-        palette.surface = with_alpha(palette.surface, 218);
-        palette.surface_hover = with_alpha(palette.surface_hover, 230);
+        palette.window = with_alpha(palette.window, 132);
+        palette.panel = with_alpha(palette.panel, 178);
+        palette.surface = with_alpha(palette.surface, 206);
+        palette.surface_hover = with_alpha(palette.surface_hover, 224);
         palette.surface_active = with_alpha(palette.surface_active, 238);
         palette.overlay = with_alpha(palette.overlay, 246);
     }
@@ -142,15 +142,15 @@ pub(super) fn paint_background(
             texture.id(),
             image_rect,
             Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-            Color32::from_white_alpha(188),
+            Color32::from_white_alpha(232),
         );
         ui.painter().rect_filled(
             rect,
             0.0,
             if palette.dark {
-                Color32::from_black_alpha(116)
+                Color32::from_black_alpha(70)
             } else {
-                Color32::from_white_alpha(142)
+                Color32::from_white_alpha(92)
             },
         );
     } else {
