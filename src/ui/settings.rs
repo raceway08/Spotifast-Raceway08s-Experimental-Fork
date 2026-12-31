@@ -463,7 +463,6 @@ pub(super) fn spotify_access_control(app: &mut App, ui: &mut egui::Ui) {
     }
 }
 
-
 /// Settings added by this fork, kept together so they do not get scattered
 /// through Spotifast's standard settings categories.
 fn custom_settings_page(app: &mut App, ui: &mut egui::Ui, needle: &str) {
@@ -478,15 +477,24 @@ fn custom_settings_page(app: &mut App, ui: &mut egui::Ui, needle: &str) {
     let visual_rows = [
         RowText::new(
             background.clone(),
-            gettext(locale, "Show the current cover as a blurred background across the entire window."),
+            gettext(
+                locale,
+                "Show the current cover as a blurred background across the entire window.",
+            ),
         ),
         RowText::new(
             accent.clone(),
-            gettext(locale, "Use colours sampled from the playing cover for interface accents."),
+            gettext(
+                locale,
+                "Use colours sampled from the playing cover for interface accents.",
+            ),
         ),
         RowText::new(
             corner.clone(),
-            gettext(locale, "Choose rounded or square corners for the interface."),
+            gettext(
+                locale,
+                "Choose rounded or square corners for the interface.",
+            ),
         ),
     ];
     if section_matches(needle, &visuals, &visual_rows) {
@@ -540,7 +548,10 @@ fn custom_settings_page(app: &mut App, ui: &mut egui::Ui, needle: &str) {
     let tv_title = gettext(locale, "TV mode");
     let tv_rows = [RowText::new(
         gettext(locale, "Full-screen player"),
-        gettext(locale, "Show large cover art, track details, progress and centered playback controls."),
+        gettext(
+            locale,
+            "Show large cover art, track details, progress and centered playback controls.",
+        ),
     )];
     if section_matches(needle, &tv_title, &tv_rows) {
         section(ui, &palette, &tv_title, |ui| {
@@ -559,7 +570,10 @@ fn custom_settings_page(app: &mut App, ui: &mut egui::Ui, needle: &str) {
     let providers = crate::lyrics::installed_providers(&plugin_dir);
     let import_row = RowText::new(
         gettext(locale, "Import provider JSON"),
-        gettext(locale, "Install a .json HTTPS provider manifest. The provider returns LRC/plain text or a supported JSON lyrics response."),
+        gettext(
+            locale,
+            "Install a .json HTTPS provider manifest. The provider returns LRC/plain text or a supported JSON lyrics response.",
+        ),
     );
     let mut import_message = None;
     let mut providers_changed = false;
@@ -593,7 +607,11 @@ fn custom_settings_page(app: &mut App, ui: &mut egui::Ui, needle: &str) {
                     import_message = Some(if errors.is_empty() {
                         format!("Imported {imported} provider(s).")
                     } else {
-                        format!("Imported {imported}; {} file(s) failed: {}", errors.len(), errors.join("; "))
+                        format!(
+                            "Imported {imported}; {} file(s) failed: {}",
+                            errors.len(),
+                            errors.join("; ")
+                        )
                     });
                 }
             }
@@ -613,7 +631,12 @@ fn custom_settings_page(app: &mut App, ui: &mut egui::Ui, needle: &str) {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         theme::text(ui, &provider.name, theme::semibold(14.0), palette.text);
-                        theme::text(ui, &provider.endpoint, theme::regular(12.0), palette.secondary);
+                        theme::text(
+                            ui,
+                            &provider.endpoint,
+                            theme::regular(12.0),
+                            palette.secondary,
+                        );
                     });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if theme::soft_button(
@@ -628,7 +651,8 @@ fn custom_settings_page(app: &mut App, ui: &mut egui::Ui, needle: &str) {
                             match std::fs::remove_file(&provider.path) {
                                 Ok(()) => providers_changed = true,
                                 Err(error) => {
-                                    import_message = Some(format!("Could not remove provider: {error}"));
+                                    import_message =
+                                    Some(format!("Could not remove provider: {error}"));
                                 }
                             }
                         }
