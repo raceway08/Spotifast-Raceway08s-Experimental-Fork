@@ -5352,7 +5352,7 @@ impl Worker {
                         crate::lyrics::fetch(&http, &cache_dir, &plugins_dir, &request.query)
                             .await
                             .map_err(|error| format!("{error:#}"))
-                    },
+                    }
                     Err(error) => Err(error),
                 },
             };
