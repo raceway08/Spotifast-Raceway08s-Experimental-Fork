@@ -91,7 +91,10 @@ impl ProviderManifest {
         );
         let mut unique = std::collections::HashSet::new();
         anyhow::ensure!(
-            names.iter().filter(|name| !name.is_empty()).all(|name| unique.insert(*name)),
+            names
+                .iter()
+                .filter(|name| !name.is_empty())
+                .all(|name| unique.insert(*name)),
             "query parameter names must be unique"
         );
         Ok(())
@@ -141,7 +144,8 @@ pub fn install_provider_file(source: &Path, directory: &Path) -> Result<Installe
         path = directory.join(format!("{stem}-{suffix}.json"));
         suffix += 1;
     }
-    let encoded = serde_json::to_vec_pretty(&manifest).context("cannot encode provider manifest")?;
+    let encoded =
+        serde_json::to_vec_pretty(&manifest).context("cannot encode provider manifest")?;
     fs::write(&path, encoded).context("cannot save provider manifest")?;
     Ok(InstalledProvider {
         name: manifest.name.clone(),
@@ -402,7 +406,10 @@ async fn fetch_from_provider(
         {
             anyhow::bail!("provider response exceeds 1 MiB");
         }
-        let bytes = response.bytes().await.context("cannot read provider response")?;
+        let bytes = response
+            .bytes()
+            .await
+            .context("cannot read provider response")?;
         anyhow::ensure!(
             bytes.len() <= MAX_PLUGIN_RESPONSE_BYTES,
             "provider response exceeds 1 MiB"
@@ -417,7 +424,11 @@ async fn fetch_from_provider(
 
 fn parse_provider_response(body: &str) -> Option<Lyrics> {
     if let Ok(value) = serde_json::from_str::<serde_json::Value>(body) {
-        if value.get("instrumental").and_then(serde_json::Value::as_bool) == Some(true) {
+        if value
+            .get("instrumental")
+            .and_then(serde_json::Value::as_bool)
+            == Some(true)
+        {
             return Some(Lyrics {
                 instrumental: true,
                 ..Lyrics::default()
@@ -1163,6 +1174,38 @@ fn write_cache(path: &Path, found: &Option<Lyrics>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn custom_provider_manifest_requires_https_and_unique_query_names() {
+        let mut manifest = ProviderManifest {
+            name: "My provider".into(),
+            endpoint: "http://lyrics.example.net/api".into(),
+            parameters: ProviderParameters::default(),
+        };
+        assert!(manifest.validate().is_err());
+
+        manifest.endpoint = "https://lyrics.example.net/api".into();
+        manifest.parameters.title = manifest.parameters.artist.clone();
+        assert!(manifest.validate().is_err());
+
+        manifest.parameters.title = "title".into();
+        assert!(manifest.validate().is_ok());
+    }
+
+    #[test]
+    fn custom_provider_response_accepts_json_lrc_and_plain_text() {
+        let synced = parse_provider_response(
+            r#"{"syncedLyrics":"[00:00.00]First line\\n[00:04.20]Second line"}"#,
+        )
+        .expect("synced lyrics");
+        assert!(synced.synced);
+        assert_eq!(synced.lines.len(), 2);
+        assert_eq!(synced.lines[1].text, "Second line");
+
+        let plain = parse_provider_response("First line\\nSecond line").expect("plain lyrics");
+        assert!(!plain.synced);
+        assert_eq!(plain.lines.len(), 2);
+    }
 
     /// A local LRCLIB that gives each request, in turn, one of `answers`.
     async fn lrclib(
