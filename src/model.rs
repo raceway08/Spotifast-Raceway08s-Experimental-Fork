@@ -138,6 +138,8 @@ pub enum Page {
     Radio(String),
     Queue,
     Settings,
+    /// Fork-specific customizations maintained by Raceway08.
+    RacewaySettings,
 }
 
 impl Page {
@@ -160,6 +162,7 @@ impl Page {
             Page::Radio(seed) => format!("radio:{seed}"),
             Page::Queue => "queue".into(),
             Page::Settings => "settings".into(),
+            Page::RacewaySettings => "raceway-settings".into(),
         }
     }
 
@@ -176,6 +179,7 @@ impl Page {
             "episodes" => Page::Episodes,
             "queue" => Page::Queue,
             "settings" => Page::Settings,
+            "raceway-settings" => Page::RacewaySettings,
             other => {
                 let (kind, id) = other.split_once(':')?;
                 match kind {
