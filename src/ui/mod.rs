@@ -59,8 +59,46 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     );
     app.palette = accented_palette;
 
-    // The central content panel owns the normal album-art background. The
-    // sidebar and player bar keep their own surfaces.
+    // Paint the wallpaper behind the page and player bar, but not behind
+    // the fixed library sidebar.
+    let window_rect = ui.max_rect();
+    ui.painter()
+        .rect_filled(window_rect, 0.0, base_palette.window);
+    if background_enabled {
+        let sidebar_width = if app.settings.sidebar_visible {
+            app.settings.sidebar_width.min(window_rect.width())
+        } else {
+            0.0
+        };
+        let background_rect = Rect::from_min_max(
+            window_rect.min + vec2(sidebar_width, 0.0),
+            window_rect.max,
+        );
+        let art_colours = app
+            .now_playing_palette()
+            .map(|colours| colours.to_vec())
+            .unwrap_or_default();
+        let artwork_url = app
+            .now_playing()
+            .and_then(|now| now.art_url.or(now.art_small));
+        let artwork = artwork_url.as_deref().and_then(|uri| {
+            app.lyrics_backdrop
+                .texture(&ctx, app.backend.art(), Some(uri))
+                .cloned()
+        });
+        let animate = !reduced_motion
+            && artwork.is_some()
+            && app.now_playing().is_some_and(|now| now.playing);
+        lucid::paint_background(
+            ui,
+            background_rect,
+            &app.palette,
+            &art_colours,
+            artwork.as_ref(),
+            animate,
+        );
+    }
+
     show_inner(app, ui);
     app.palette = base_palette;
 }
@@ -393,31 +431,6 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
         .frame(Frame::new().fill(Color32::TRANSPARENT))
         .show(ui, |ui| {
             let rect = ui.max_rect();
-            if app.settings.album_art_background {
-                let art_colours = app
-                    .now_playing_palette()
-                    .map(|colours| colours.to_vec())
-                    .unwrap_or_default();
-                let artwork_url = app
-                    .now_playing()
-                    .and_then(|now| now.art_url.or(now.art_small));
-                let artwork = artwork_url.as_deref().and_then(|uri| {
-                    app.lyrics_backdrop
-                        .texture(ui.ctx(), app.backend.art(), Some(uri))
-                        .cloned()
-                });
-                let animate = !app.motion.reduced()
-                    && artwork.is_some()
-                    && app.now_playing().is_some_and(|now| now.playing);
-                lucid::paint_background(
-                    ui,
-                    rect,
-                    &palette,
-                    &art_colours,
-                    artwork.as_ref(),
-                    animate,
-                );
-            }
             let page = app.page().clone();
             let overview = matches!(
                 page,
