@@ -70,13 +70,36 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
     let artwork_url = now
         .as_ref()
         .and_then(|now| now.art_url.clone().or(now.art_small.clone()));
+    if app.settings.album_art_background {
+        let artwork_colours = app
+            .now_playing_palette()
+            .map(|colours| colours.to_vec())
+            .unwrap_or_default();
+        let artwork = artwork_url.as_deref().and_then(|uri| {
+            app.lyrics_backdrop
+                .texture(ui.ctx(), app.backend.art(), Some(uri))
+                .cloned()
+        });
+        let animate =
+            !app.motion.reduced() && artwork.is_some() && now.as_ref().is_some_and(|now| now.playing);
+        super::lucid::paint_background(
+            ui,
+            rect,
+            &palette,
+            &artwork_colours,
+            artwork.as_ref(),
+            animate,
+        );
+    } else {
+        ui.painter().rect_filled(rect, 0.0, palette.window);
+    }
     ui.painter().rect_filled(
         rect,
         0.0,
         if palette.dark {
-            Color32::from_black_alpha(86)
-        } else {
             Color32::from_black_alpha(54)
+        } else {
+            Color32::from_black_alpha(34)
         },
     );
 
