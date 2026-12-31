@@ -37,6 +37,12 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
     // control playback; a text field uses those keys for typing and moving
     // its caret.
     let editing_text = ctx.text_edit_focused();
+    if !editing_text
+        && app.dialog.is_none()
+        && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::T))
+    {
+        super::tv_mode::toggle(app, ctx);
+    }
     let songs_picked = app.picked_rows(app.page()).is_some();
     // The palette lists the account's own library, so it has nothing to show
     // before sign-in, and it must not replace a dialog that is asking for an
@@ -235,6 +241,8 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
             app.actions.push(Action::CloseDialog);
         } else if app.show_devices {
             app.show_devices = false;
+        } else if super::tv_mode::active(ctx) {
+            super::tv_mode::exit(ctx);
         } else if app.lyrics_fullscreen.is_some() {
             app.actions.push(Action::SetLyricsFullscreen(false));
         }
@@ -323,6 +331,7 @@ pub fn shortcuts(locale: Locale) -> Vec<(Cow<'static, str>, Cow<'static, str>)> 
         (keys("Q"), gettext(locale, "Show the queue")),
         (keys("L"), gettext(locale, "Show the lyrics")),
         (keys("F"), gettext(locale, "Full screen lyrics")),
+        (keys("T"), gettext(locale, "TV mode")),
         #[cfg(feature = "milkdrop")]
         (
             keys("V"),

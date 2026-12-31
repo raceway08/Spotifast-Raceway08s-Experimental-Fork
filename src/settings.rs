@@ -131,6 +131,34 @@ impl VisMode {
     }
 }
 
+/// Background treatment for the main listening surface.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LucidBackground {
+    Off,
+    /// Soft moving colour fields sampled from the playing cover.
+    #[default]
+    Ambient,
+    /// A quiet blend of the cover's leading colours.
+    Gradient,
+    /// A blurred, gently drifting version of the current cover.
+    Artwork,
+}
+
+impl LucidBackground {
+    pub const ALL: [Self; 4] = [Self::Off, Self::Ambient, Self::Gradient, Self::Artwork];
+
+    pub fn label(self, locale: crate::i18n::Locale) -> std::borrow::Cow<'static, str> {
+        use crate::i18n::gettext;
+        match self {
+            Self::Off => gettext(locale, "Off"),
+            Self::Ambient => gettext(locale, "Ambient"),
+            Self::Gradient => gettext(locale, "Gradient"),
+            Self::Artwork => gettext(locale, "Cover art"),
+        }
+    }
+}
+
 /// The interface language: the operating system's, or one chosen in Settings.
 ///
 /// Stored as `"system"` or a locale tag such as `"es"` or `"pt-BR"`. A file
@@ -327,6 +355,8 @@ pub struct Settings {
     pub home: HomeSettings,
     /// Tint the interface with the colour of the playing album's art.
     pub accent_from_art: bool,
+    /// Lucid background behind the main listening surface.
+    pub lucid_background: LucidBackground,
     /// A spectrum or waveform of the playing song behind the player bar.
     pub player_bar_vis: PlayerBarVis,
     /// Allow clicks on the player bar background to cycle visualizer modes.
@@ -535,6 +565,7 @@ impl Default for Settings {
             theme_pair: crate::theme::ThemePair::default(),
             home: HomeSettings::default(),
             accent_from_art: true,
+            lucid_background: LucidBackground::Ambient,
             player_bar_vis: PlayerBarVis::Off,
             player_bar_vis_click: true,
             visualizer_fps: crate::milkdrop::DEFAULT_FPS,

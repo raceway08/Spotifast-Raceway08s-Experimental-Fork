@@ -12,6 +12,7 @@ mod keys;
 pub mod library;
 mod line;
 pub mod login;
+mod lucid;
 mod lyrics;
 pub mod new_releases;
 pub mod palette;
@@ -26,6 +27,7 @@ pub mod sidebar;
 pub mod skin_cards;
 mod soloist;
 pub mod topbar;
+mod tv_mode;
 mod update;
 pub mod widgets;
 pub mod winamp;
@@ -39,6 +41,20 @@ use crate::model::{Action, Loadable, Page, ToastKind};
 use crate::theme::{self, Icon};
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
+    let ctx = ui.ctx().clone();
+    let base_palette = app.palette;
+    app.palette = lucid::apply_art_accent(
+        &ctx,
+        base_palette,
+        app.now_playing_tint(),
+        app.motion.reduced(),
+        app.settings.lucid_background == crate::settings::LucidBackground::Artwork,
+    );
+    show_inner(app, ui);
+    app.palette = base_palette;
+}
+
+fn show_inner(app: &mut App, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     let ctx = &ctx;
     theme::apply_corner_style(
@@ -54,6 +70,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let connecting = matches!(app.auth, AuthStatus::Connecting | AuthStatus::Starting)
         || (app.is_connected() && app.user.is_none());
     if !signed_in {
+        if tv_mode::active(ctx) {
+            tv_mode::exit(ctx);
+        }
         player_bar::end_tint_session(ctx);
         login::show(app, ui, connecting);
         keep_room_for_panels(app, ctx);
@@ -72,6 +91,14 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             soloist::onboarding(app, ui);
         }
         keep_room_for_panels(app, ctx);
+        toasts(app, ctx, 20.0);
+        caption_buttons(ui, &app.palette, app.locale);
+        fastframe_titlebar::resize(ui);
+        return;
+    }
+    if tv_mode::active(ctx) {
+        tv_mode::show(app, ui);
+        modals(app, ctx);
         toasts(app, ctx, 20.0);
         caption_buttons(ui, &app.palette, app.locale);
         fastframe_titlebar::resize(ui);
@@ -177,7 +204,7 @@ fn keep_room_for_panels(app: &App, ctx: &Context) {
     if crate::window::fixed_size() {
         return;
     }
-    let panels = app.lyrics_fullscreen.is_none()
+    let panels = app.lyrics_fullscreen.is_none() && !tv_mode::active(ctx)
         && app.is_connected()
         && app.user.is_some()
         && app.soloist_view() == crate::app::SoloistView::App;
@@ -350,10 +377,39 @@ fn page_tint(app: &mut App) -> Option<Color32> {
 fn central(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let tint = page_tint(app);
+    let background = app.settings.lucid_background;
+    let art_colours = app
+        .now_playing_palette()
+        .map(|colours| colours.to_vec())
+        .unwrap_or_default();
+    let artwork_url = app.now_playing().and_then(|now| now.art_url.or(now.art_small));
+    let artwork = if background == crate::settings::LucidBackground::Artwork {
+        artwork_url.as_deref().and_then(|uri| {
+            app.lyrics_backdrop
+                .texture(ui.ctx(), app.backend.art(), Some(uri))
+                .cloned()
+        })
+    } else {
+        None
+    };
+    let reduced_motion = app.motion.reduced();
     egui::CentralPanel::default()
-        .frame(Frame::new().fill(palette.window))
+        .frame(Frame::new().fill(if background == crate::settings::LucidBackground::Off {
+            palette.window
+        } else {
+            Color32::TRANSPARENT
+        }))
         .show(ui, |ui| {
             let rect = ui.max_rect();
+            lucid::paint_background(
+                ui,
+                rect,
+                &palette,
+                &art_colours,
+                background,
+                artwork.as_ref(),
+                reduced_motion,
+            );
             let page = app.page().clone();
             let overview = matches!(
                 page,

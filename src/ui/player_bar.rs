@@ -1030,7 +1030,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
 
 /// What the right of the bar always holds, in points: the volume slider and
 /// its button, the devices, queue and lyrics buttons, and the gaps.
-const EXTRAS_WIDTH: f32 = 92.0 + 4.0 * (18.0 + theme::ICON_BUTTON_PAD) + 4.0 * 6.0 + 4.0;
+const EXTRAS_WIDTH: f32 = 92.0 + 5.0 * (18.0 + theme::ICON_BUTTON_PAD) + 5.0 * 6.0 + 4.0;
 
 /// How many of the two window buttons, full screen first and then the mini
 /// player, have room beside the rest, keeping clear of the transport, with
@@ -1215,6 +1215,18 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
     .clicked()
     {
         app.actions.push(Action::ToggleLyricsPanel);
+    }
+    if theme::icon_button(
+        ui,
+        Icon::Tv,
+        18.0,
+        palette.secondary,
+        palette.text,
+        &gettext(app.locale, "TV mode (T)"),
+    )
+    .clicked()
+    {
+        super::tv_mode::toggle(app, ui.ctx());
     }
 }
 

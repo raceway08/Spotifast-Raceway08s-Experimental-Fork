@@ -6,7 +6,7 @@ use crate::api::models::pick_image;
 use crate::app::App;
 use crate::i18n::{gettext, ngettext, pgettext};
 use crate::model::{Action, Dialog};
-use crate::settings::{LanguageChoice, ProxyMode, ThemeChoice};
+use crate::settings::{LanguageChoice, LucidBackground, ProxyMode, ThemeChoice};
 use crate::theme::{self, Icon, Palette};
 use crate::winamp::SkinKind;
 
@@ -1329,6 +1329,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             gettext(locale, "Corner style"),
             gettext(locale, "Choose rounded or square corners for the interface."),
         ),
+        RowText::new(
+            gettext(locale, "Lucid background"),
+            gettext(
+                locale,
+                "Choose a softly moving colour wash, a colour gradient, or the current cover as the page backdrop.",
+            ),
+        ),
     ];
     for index in [8, 9, 10] {
         appearance_rows[index].available &= visualizers;
@@ -1486,6 +1493,34 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     },
                 );
             }
+            filtered_row(
+                ui,
+                &palette,
+                &needle,
+                &appearance,
+                &appearance_rows[14],
+                |ui| {
+                    let selected = app.settings.lucid_background.label(locale);
+                    egui::ComboBox::from_id_salt("lucid-background")
+                        .selected_text(selected.as_ref())
+                        .width(160.0_f32.min(ui.available_width()))
+                        .show_ui(ui, |ui| {
+                            for choice in LucidBackground::ALL {
+                                if ui
+                                    .selectable_label(
+                                        app.settings.lucid_background == choice,
+                                        choice.label(locale).as_ref(),
+                                    )
+                                    .clicked()
+                                    && app.settings.lucid_background != choice
+                                {
+                                    app.settings.lucid_background = choice;
+                                    changed = true;
+                                }
+                            }
+                        });
+                },
+            );
             filtered_row(
                 ui,
                 &palette,
