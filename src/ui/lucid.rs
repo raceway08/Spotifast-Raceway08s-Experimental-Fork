@@ -4,16 +4,6 @@ use std::time::Duration;
 
 use egui::{Color32, Id, Mesh, Pos2, Rect, Vec2, pos2, vec2};
 
-/// Internal page background treatment. The current-cover mode is the
-/// default experience; other modes remain available for reuse by the TV view.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum LucidBackground {
-    Off,
-    Ambient,
-    Gradient,
-    Artwork,
-}
-
 use crate::theme::{self, Palette};
 
 const ACCENT_FADE: f32 = 0.55;
@@ -135,60 +125,40 @@ pub(super) fn paint_background(
     rect: Rect,
     palette: &Palette,
     art_colours: &[[u8; 3]],
-    mode: LucidBackground,
     artwork: Option<&egui::TextureHandle>,
     reduced_motion: bool,
 ) {
-    if mode == LucidBackground::Off || rect.width() <= 0.0 || rect.height() <= 0.0 {
+    if rect.width() <= 0.0 || rect.height() <= 0.0 {
         return;
     }
 
     let colours = background_colours(art_colours, palette.accent);
-    match mode {
-        LucidBackground::Off => return,
-        LucidBackground::Gradient => {
-            let tint = |rgb: [u8; 3]| {
-                Color32::from_rgba_unmultiplied(rgb[0], rgb[1], rgb[2], if palette.dark { 64 } else { 38 })
-            };
-            let mut mesh = Mesh::default();
-            mesh.colored_vertex(rect.left_top(), tint(colours[0]));
-            mesh.colored_vertex(rect.right_top(), tint(colours[1]));
-            mesh.colored_vertex(rect.right_bottom(), tint(colours[2]));
-            mesh.colored_vertex(rect.left_bottom(), tint(colours[1]));
-            mesh.add_triangle(0, 1, 2);
-            mesh.add_triangle(0, 2, 3);
-            ui.painter().with_clip_rect(rect).add(egui::Shape::mesh(mesh));
-        }
-        LucidBackground::Artwork => {
-            if let Some(texture) = artwork {
-                let time = ui.input(|input| input.time) as f32;
-                let phase = if reduced_motion { 0.0 } else { time * 0.035 };
-                let overscan = (rect.width().max(rect.height()) * 0.07).max(24.0);
-                let image_rect = rect
-                    .expand(overscan)
-                    .translate(vec2(phase.sin() * 14.0, (phase * 0.8).cos() * 12.0));
-                ui.painter().with_clip_rect(rect).image(
-                    texture.id(),
-                    image_rect,
-                    Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-                    Color32::from_white_alpha(188),
-                );
-                ui.painter().rect_filled(
-                    rect,
-                    0.0,
-                    if palette.dark {
-                        Color32::from_black_alpha(116)
-                    } else {
-                        Color32::from_white_alpha(142)
-                    },
-                );
+    // Use the current cover as the background as soon as its blurred texture
+    // is available. Until then, the album palette supplies an ambient fallback.
+    if let Some(texture) = artwork {
+        let time = ui.input(|input| input.time) as f32;
+        let phase = if reduced_motion { 0.0 } else { time * 0.035 };
+        let overscan = (rect.width().max(rect.height()) * 0.07).max(24.0);
+        let image_rect = rect
+            .expand(overscan)
+            .translate(vec2(phase.sin() * 14.0, (phase * 0.8).cos() * 12.0));
+        ui.painter().with_clip_rect(rect).image(
+            texture.id(),
+            image_rect,
+            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+            Color32::from_white_alpha(188),
+        );
+        ui.painter().rect_filled(
+            rect,
+            0.0,
+            if palette.dark {
+                Color32::from_black_alpha(116)
             } else {
-                paint_ambient(ui, rect, colours, palette.dark, reduced_motion);
-            }
-        }
-        LucidBackground::Ambient => {
-            paint_ambient(ui, rect, colours, palette.dark, reduced_motion);
-        }
+                Color32::from_white_alpha(142)
+            },
+        );
+    } else {
+        paint_ambient(ui, rect, colours, palette.dark, reduced_motion);
     }
 
     if !reduced_motion {

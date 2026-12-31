@@ -45,13 +45,12 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let base_palette = app.palette;
     let art_tint = app.now_playing_tint();
     let reduced_motion = app.motion.reduced();
-    let artwork_background = true;
     let accented_palette = lucid::apply_art_accent(
         &ctx,
         base_palette,
         art_tint,
         reduced_motion,
-        artwork_background,
+        true,
     );
     app.palette = accented_palette;
     show_inner(app, ui);
@@ -381,28 +380,19 @@ fn page_tint(app: &mut App) -> Option<Color32> {
 fn central(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let tint = page_tint(app);
-    let background = lucid::LucidBackground::Artwork;
     let art_colours = app
         .now_playing_palette()
         .map(|colours| colours.to_vec())
         .unwrap_or_default();
     let artwork_url = app.now_playing().and_then(|now| now.art_url.or(now.art_small));
-    let artwork = if background == crate::settings::LucidBackground::Artwork {
-        artwork_url.as_deref().and_then(|uri| {
-            app.lyrics_backdrop
-                .texture(ui.ctx(), app.backend.art(), Some(uri))
-                .cloned()
-        })
-    } else {
-        None
-    };
+    let artwork = artwork_url.as_deref().and_then(|uri| {
+        app.lyrics_backdrop
+            .texture(ui.ctx(), app.backend.art(), Some(uri))
+            .cloned()
+    });
     let reduced_motion = app.motion.reduced();
     egui::CentralPanel::default()
-        .frame(Frame::new().fill(if background == crate::settings::LucidBackground::Off {
-            palette.window
-        } else {
-            Color32::TRANSPARENT
-        }))
+        .frame(Frame::new().fill(Color32::TRANSPARENT))
         .show(ui, |ui| {
             let rect = ui.max_rect();
             lucid::paint_background(
@@ -410,7 +400,6 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                 rect,
                 &palette,
                 &art_colours,
-                background,
                 artwork.as_ref(),
                 reduced_motion,
             );

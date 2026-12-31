@@ -74,16 +74,11 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
         .now_playing_palette()
         .map(|colours| colours.to_vec())
         .unwrap_or_default();
-    let background = super::lucid::LucidBackground::Artwork;
-    let artwork = if background == super::lucid::LucidBackground::Artwork {
-        artwork_url.as_deref().and_then(|uri| {
-            app.lyrics_backdrop
-                .texture(ui.ctx(), app.backend.art(), Some(uri))
-                .cloned()
-        })
-    } else {
-        None
-    };
+    let artwork = artwork_url.as_deref().and_then(|uri| {
+        app.lyrics_backdrop
+            .texture(ui.ctx(), app.backend.art(), Some(uri))
+            .cloned()
+    });
 
     ui.painter().rect_filled(rect, 0.0, palette.window);
     super::lucid::paint_background(
@@ -91,7 +86,6 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
         rect,
         &palette,
         &artwork_colours,
-        background,
         artwork.as_ref(),
         app.motion.reduced(),
     );
