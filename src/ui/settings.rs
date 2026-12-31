@@ -562,6 +562,7 @@ fn custom_settings_page(app: &mut App, ui: &mut egui::Ui, needle: &str) {
         gettext(locale, "Install a .json HTTPS provider manifest. The provider returns LRC/plain text or a supported JSON lyrics response."),
     );
     let mut import_message = None;
+    let mut providers_changed = false;
     if section_matches(needle, &lyrics_title, std::slice::from_ref(&import_row)) {
         section(ui, &palette, &lyrics_title, |ui| {
             if theme::soft_button(
@@ -582,7 +583,10 @@ fn custom_settings_page(app: &mut App, ui: &mut egui::Ui, needle: &str) {
                     let mut errors = Vec::new();
                     for file in files {
                         match crate::lyrics::install_provider_file(&file, &plugin_dir) {
-                            Ok(_) => imported += 1,
+                            Ok(_) => {
+                                imported += 1;
+                                providers_changed = true;
+                            }
                             Err(error) => errors.push(format!("{}: {error}", file.display())),
                         }
                     }
@@ -621,8 +625,11 @@ fn custom_settings_page(app: &mut App, ui: &mut egui::Ui, needle: &str) {
                         )
                         .clicked()
                         {
-                            if let Err(error) = std::fs::remove_file(&provider.path) {
-                                import_message = Some(format!("Could not remove provider: {error}"));
+                            match std::fs::remove_file(&provider.path) {
+                                Ok(()) => providers_changed = true,
+                                Err(error) => {
+                                    import_message = Some(format!("Could not remove provider: {error}"));
+                                }
                             }
                         }
                     });
@@ -647,6 +654,9 @@ fn custom_settings_page(app: &mut App, ui: &mut egui::Ui, needle: &str) {
 
     if changed {
         app.mark_settings_dirty();
+    }
+    if providers_changed {
+        app.actions.push(Action::RetryLyrics);
     }
 }
 
