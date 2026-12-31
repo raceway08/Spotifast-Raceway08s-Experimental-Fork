@@ -74,8 +74,8 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
         .now_playing_palette()
         .map(|colours| colours.to_vec())
         .unwrap_or_default();
-    let background = app.settings.lucid_background;
-    let artwork = if background == crate::settings::LucidBackground::Artwork {
+    let background = super::lucid::LucidBackground::Artwork;
+    let artwork = if background == super::lucid::LucidBackground::Artwork {
         artwork_url.as_deref().and_then(|uri| {
             app.lyrics_backdrop
                 .texture(ui.ctx(), app.backend.art(), Some(uri))

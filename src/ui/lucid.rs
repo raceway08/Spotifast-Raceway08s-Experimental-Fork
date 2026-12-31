@@ -4,7 +4,16 @@ use std::time::Duration;
 
 use egui::{Color32, Id, Mesh, Pos2, Rect, Vec2, pos2, vec2};
 
-use crate::settings::LucidBackground;
+/// Internal page background treatment. The current-cover mode is the
+/// default experience; other modes remain available for reuse by the TV view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum LucidBackground {
+    Off,
+    Ambient,
+    Gradient,
+    Artwork,
+}
+
 use crate::theme::{self, Palette};
 
 const ACCENT_FADE: f32 = 0.55;

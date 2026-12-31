@@ -45,8 +45,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let base_palette = app.palette;
     let art_tint = app.now_playing_tint();
     let reduced_motion = app.motion.reduced();
-    let artwork_background =
-        app.settings.lucid_background == crate::settings::LucidBackground::Artwork;
+    let artwork_background = true;
     let accented_palette = lucid::apply_art_accent(
         &ctx,
         base_palette,
@@ -382,7 +381,7 @@ fn page_tint(app: &mut App) -> Option<Color32> {
 fn central(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let tint = page_tint(app);
-    let background = app.settings.lucid_background;
+    let background = lucid::LucidBackground::Artwork;
     let art_colours = app
         .now_playing_palette()
         .map(|colours| colours.to_vec())
