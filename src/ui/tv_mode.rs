@@ -115,16 +115,20 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
         Color32::from_white_alpha(220),
     );
 
-    let art_side = (rect.height() * 0.43).min(rect.width() * 0.42).clamp(150.0, 420.0);
+    let art_side = (rect.height() * 0.43)
+        .min(rect.width() * 0.42)
+        .clamp(150.0, 420.0);
     body.add_space((body.available_height() * 0.035).max(8.0));
     if let Some(url) = artwork_url.as_deref() {
-        body.add(
-            egui::Image::new(url)
-                .fit_to_exact_size(Vec2::splat(art_side)),
-        );
+        body.add(egui::Image::new(url).fit_to_exact_size(Vec2::splat(art_side)));
         body.add_space(18.0);
     } else {
-        theme::icon(&mut body, Icon::Music, art_side.min(96.0), Color32::from_white_alpha(180));
+        theme::icon(
+            &mut body,
+            Icon::Music,
+            art_side.min(96.0),
+            Color32::from_white_alpha(180),
+        );
         body.add_space(18.0);
     }
 
@@ -141,9 +145,13 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
             .collect::<Vec<_>>()
             .join(", ");
         body.label(
-            egui::RichText::new(if artists.is_empty() { now.subtitle.as_str() } else { &artists })
-                .font(theme::regular(18.0))
-                .color(Color32::from_white_alpha(210)),
+            egui::RichText::new(if artists.is_empty() {
+                now.subtitle.as_str()
+            } else {
+                &artists
+            })
+            .font(theme::regular(18.0))
+            .color(Color32::from_white_alpha(210)),
         );
 
         if now.duration_ms > 0 {
@@ -188,7 +196,11 @@ pub(super) fn show(app: &mut App, ui: &mut egui::Ui) {
                     app.actions.push(Action::Previous);
                 }
                 ui.add_space(22.0);
-                let play_icon = if now.playing { Icon::PauseFilled } else { Icon::PlayFilled };
+                let play_icon = if now.playing {
+                    Icon::PauseFilled
+                } else {
+                    Icon::PlayFilled
+                };
                 if theme::icon_button(
                     ui,
                     play_icon,

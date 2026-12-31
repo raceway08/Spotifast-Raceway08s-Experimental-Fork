@@ -45,13 +45,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let base_palette = app.palette;
     let art_tint = app.now_playing_tint();
     let reduced_motion = app.motion.reduced();
-    let accented_palette = lucid::apply_art_accent(
-        &ctx,
-        base_palette,
-        art_tint,
-        reduced_motion,
-        true,
-    );
+    let accented_palette =
+        lucid::apply_art_accent(&ctx, base_palette, art_tint, reduced_motion, true);
     app.palette = accented_palette;
     show_inner(app, ui);
     app.palette = base_palette;
@@ -207,7 +202,8 @@ fn keep_room_for_panels(app: &App, ctx: &Context) {
     if crate::window::fixed_size() {
         return;
     }
-    let panels = app.lyrics_fullscreen.is_none() && !tv_mode::active(ctx)
+    let panels = app.lyrics_fullscreen.is_none()
+        && !tv_mode::active(ctx)
         && app.is_connected()
         && app.user.is_some()
         && app.soloist_view() == crate::app::SoloistView::App;
@@ -384,7 +380,9 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
         .now_playing_palette()
         .map(|colours| colours.to_vec())
         .unwrap_or_default();
-    let artwork_url = app.now_playing().and_then(|now| now.art_url.or(now.art_small));
+    let artwork_url = app
+        .now_playing()
+        .and_then(|now| now.art_url.or(now.art_small));
     let artwork = artwork_url.as_deref().and_then(|uri| {
         app.lyrics_backdrop
             .texture(ui.ctx(), app.backend.art(), Some(uri))

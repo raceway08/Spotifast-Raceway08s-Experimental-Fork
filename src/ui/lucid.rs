@@ -55,13 +55,12 @@ pub(super) fn apply_art_accent(
         } else {
             accent.lerp_to_gamma(Color32::BLACK, 0.10)
         };
-        palette.on_accent = if contrast_ratio(accent, Color32::WHITE)
-            >= contrast_ratio(accent, Color32::BLACK)
-        {
-            Color32::WHITE
-        } else {
-            Color32::BLACK
-        };
+        palette.on_accent =
+            if contrast_ratio(accent, Color32::WHITE) >= contrast_ratio(accent, Color32::BLACK) {
+                Color32::WHITE
+            } else {
+                Color32::BLACK
+            };
     }
 
     if translucent_surfaces {
@@ -94,10 +93,7 @@ fn accessible_accent(colour: Color32, dark: bool) -> Color32 {
         if (dark && luminance >= target) || (!dark && luminance <= target) {
             break;
         }
-        adjusted = adjusted.lerp_to_gamma(
-            if dark { Color32::WHITE } else { Color32::BLACK },
-            0.06,
-        );
+        adjusted = adjusted.lerp_to_gamma(if dark { Color32::WHITE } else { Color32::BLACK }, 0.06);
     }
     adjusted
 }
@@ -221,7 +217,9 @@ fn paint_ambient(
             opacity,
         );
     }
-    ui.painter().with_clip_rect(rect).add(egui::Shape::mesh(mesh));
+    ui.painter()
+        .with_clip_rect(rect)
+        .add(egui::Shape::mesh(mesh));
 }
 
 fn radial_glow(mesh: &mut Mesh, centre: Pos2, radius: Vec2, colour: Color32, opacity: u8) {
@@ -249,7 +247,11 @@ fn radial_glow(mesh: &mut Mesh, centre: Pos2, radius: Vec2, colour: Color32, opa
     }
     for segment in 0..SEGMENTS {
         let next = (segment + 1) % SEGMENTS;
-        mesh.add_triangle(centre_index, starts[0] + segment as u32, starts[0] + next as u32);
+        mesh.add_triangle(
+            centre_index,
+            starts[0] + segment as u32,
+            starts[0] + next as u32,
+        );
     }
     for ring in 1..RINGS {
         let inner = starts[ring - 1];
