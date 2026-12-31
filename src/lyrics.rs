@@ -8,6 +8,7 @@
 //! length is the strongest signal for distinguishing versions with the same
 //! title.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -17,6 +18,170 @@ use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 
 const API: &str = "https://lrclib.net/api";
+const MAX_PLUGIN_FILE_BYTES: u64 = 32 * 1024;
+const MAX_PLUGIN_RESPONSE_BYTES: usize = 1024 * 1024;
+
+/// A user-installed HTTPS endpoint that accepts track metadata as query parameters.
+/// Its response may be LRC/plain text, or JSON with syncedLyrics, plainLyrics,
+/// lyrics, text, or instrumental fields.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProviderManifest {
+    pub name: String,
+    pub endpoint: String,
+    #[serde(default)]
+    pub parameters: ProviderParameters,
+}
+
+/// Query parameter names used by a custom lyrics provider.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ProviderParameters {
+    pub artist: String,
+    pub title: String,
+    pub album: String,
+    pub duration: String,
+}
+
+impl Default for ProviderParameters {
+    fn default() -> Self {
+        Self {
+            artist: "artist".into(),
+            title: "title".into(),
+            album: "album".into(),
+            duration: "duration".into(),
+        }
+    }
+}
+
+impl ProviderManifest {
+    fn validate(&self) -> Result<()> {
+        anyhow::ensure!(
+            !self.name.trim().is_empty() && self.name.trim().len() <= 100,
+            "provider name must contain 1–100 characters"
+        );
+        let endpoint = reqwest::Url::parse(self.endpoint.trim())
+            .context("provider endpoint is not a valid URL")?;
+        anyhow::ensure!(
+            endpoint.scheme() == "https"
+                && endpoint.host_str().is_some()
+                && endpoint.username().is_empty()
+                && endpoint.password().is_none()
+                && endpoint.fragment().is_none(),
+            "provider endpoint must be an HTTPS URL without credentials or a fragment"
+        );
+        let names = [
+            self.parameters.artist.as_str(),
+            self.parameters.title.as_str(),
+            self.parameters.album.as_str(),
+            self.parameters.duration.as_str(),
+        ];
+        for name in names.iter().filter(|name| !name.is_empty()) {
+            anyhow::ensure!(
+                name.len() <= 64
+                    && name
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-'),
+                "query parameter names may contain only letters, numbers, '_' or '-'"
+            );
+        }
+        anyhow::ensure!(
+            !self.parameters.artist.is_empty() && !self.parameters.title.is_empty(),
+            "artist and title parameter names are required"
+        );
+        let mut unique = std::collections::HashSet::new();
+        anyhow::ensure!(
+            names.iter().filter(|name| !name.is_empty()).all(|name| unique.insert(*name)),
+            "query parameter names must be unique"
+        );
+        Ok(())
+    }
+}
+
+/// A valid installed provider, ready to display in Settings or query.
+#[derive(Clone, Debug)]
+pub struct InstalledProvider {
+    pub name: String,
+    pub endpoint: String,
+    pub path: PathBuf,
+    manifest: ProviderManifest,
+}
+
+/// Imports and validates one JSON provider manifest into Spotifast's config directory.
+pub fn install_provider_file(source: &Path, directory: &Path) -> Result<InstalledProvider> {
+    let metadata = fs::metadata(source).context("cannot read provider file metadata")?;
+    anyhow::ensure!(
+        metadata.len() <= MAX_PLUGIN_FILE_BYTES,
+        "provider manifest is larger than 32 KiB"
+    );
+    let text = fs::read_to_string(source).context("provider manifest must be UTF-8 text")?;
+    let manifest: ProviderManifest =
+        serde_json::from_str(&text).context("provider manifest is not valid JSON")?;
+    manifest.validate()?;
+    fs::create_dir_all(directory).context("cannot create the lyric providers folder")?;
+
+    let mut stem: String = manifest
+        .name
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() {
+                character.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    stem = stem.trim_matches('-').chars().take(48).collect();
+    if stem.is_empty() {
+        stem = "lyrics-provider".into();
+    }
+    let mut path = directory.join(format!("{stem}.json"));
+    let mut suffix = 2u32;
+    while path.exists() {
+        path = directory.join(format!("{stem}-{suffix}.json"));
+        suffix += 1;
+    }
+    let encoded = serde_json::to_vec_pretty(&manifest).context("cannot encode provider manifest")?;
+    fs::write(&path, encoded).context("cannot save provider manifest")?;
+    Ok(InstalledProvider {
+        name: manifest.name.clone(),
+        endpoint: manifest.endpoint.clone(),
+        path,
+        manifest,
+    })
+}
+
+/// Lists valid providers from the user's configuration folder.
+pub fn installed_providers(directory: &Path) -> Vec<InstalledProvider> {
+    let Ok(entries) = fs::read_dir(directory) else {
+        return Vec::new();
+    };
+    let mut providers = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(manifest) = serde_json::from_str::<ProviderManifest>(&text) else {
+            continue;
+        };
+        if manifest.validate().is_err() {
+            continue;
+        }
+        providers.push(InstalledProvider {
+            name: manifest.name.clone(),
+            endpoint: manifest.endpoint.clone(),
+            path,
+            manifest,
+        });
+    }
+    providers.sort_by(|left, right| left.name.to_lowercase().cmp(&right.name.to_lowercase()));
+    providers
+}
+
 /// Lyrics do not change; a cached answer is good for this long.
 const CACHE_LIFETIME: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 /// A cached "none" is good for this long. Spotify's may be wrong and costs a
@@ -169,9 +334,117 @@ pub fn previously_found(path: &Path) -> Option<Lyrics> {
 pub async fn fetch(
     http: &reqwest::Client,
     cache_dir: &Path,
+    plugins_dir: &Path,
     query: &Query,
 ) -> Result<Option<Lyrics>> {
+    let cache_path = cache_dir.join(format!("{}.json", cache_key(query)));
+    let cached_answer = cached(&cache_path);
+    let providers = installed_providers(plugins_dir);
+
+    if providers.is_empty() {
+        if let Some(answer) = cached_answer {
+            return Ok(answer);
+        }
+    } else {
+        // User-installed providers take precedence over LRCLIB. A previously
+        // cached answer is kept as a fallback when every custom provider misses.
+        for provider in providers {
+            match fetch_from_provider(http, &provider.manifest, query).await {
+                Ok(Some(found)) => {
+                    write_cache(&cache_path, &Some(found.clone()));
+                    return Ok(Some(found));
+                }
+                Ok(None) => {}
+                Err(error) => log::warn!(
+                    "custom lyrics provider '{}' failed: {error:#}",
+                    provider.name
+                ),
+            }
+        }
+        if let Some(answer) = cached_answer {
+            return Ok(answer);
+        }
+    }
+
     fetch_from(http, API, cache_dir, query).await
+}
+
+async fn fetch_from_provider(
+    http: &reqwest::Client,
+    manifest: &ProviderManifest,
+    query: &Query,
+) -> Result<Option<Lyrics>> {
+    manifest.validate()?;
+    let duration = (query.duration_ms / 1000).to_string();
+    let parameters = [
+        (manifest.parameters.artist.as_str(), query.artist.as_str()),
+        (manifest.parameters.title.as_str(), query.title.as_str()),
+        (manifest.parameters.album.as_str(), query.album.as_str()),
+        (manifest.parameters.duration.as_str(), duration.as_str()),
+    ];
+    let parameters: Vec<(&str, &str)> = parameters
+        .into_iter()
+        .filter(|(key, value)| !key.is_empty() && !value.is_empty())
+        .collect();
+
+    let body = tokio::time::timeout(REQUEST_TIMEOUT, async {
+        let response = http
+            .get(manifest.endpoint.trim())
+            .query(&parameters)
+            .send()
+            .await
+            .context("request failed")?
+            .error_for_status()
+            .context("provider returned an unsuccessful HTTP status")?;
+        if response
+            .content_length()
+            .is_some_and(|length| length > MAX_PLUGIN_RESPONSE_BYTES as u64)
+        {
+            anyhow::bail!("provider response exceeds 1 MiB");
+        }
+        let bytes = response.bytes().await.context("cannot read provider response")?;
+        anyhow::ensure!(
+            bytes.len() <= MAX_PLUGIN_RESPONSE_BYTES,
+            "provider response exceeds 1 MiB"
+        );
+        String::from_utf8(bytes.to_vec()).context("provider response is not UTF-8")
+    })
+    .await
+    .context("provider request timed out")??;
+
+    Ok(parse_provider_response(&body))
+}
+
+fn parse_provider_response(body: &str) -> Option<Lyrics> {
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(body) {
+        if value.get("instrumental").and_then(serde_json::Value::as_bool) == Some(true) {
+            return Some(Lyrics {
+                instrumental: true,
+                ..Lyrics::default()
+            });
+        }
+        if let Some(object) = value.as_object() {
+            for key in [
+                "syncedLyrics",
+                "synced_lyrics",
+                "lyrics",
+                "plainLyrics",
+                "plain_lyrics",
+                "text",
+            ] {
+                if let Some(text) = object.get(key).and_then(serde_json::Value::as_str)
+                    && let Some(found) = from_text(text)
+                {
+                    return Some(found);
+                }
+            }
+            return None;
+        }
+        if let Some(text) = value.as_str() {
+            return from_text(text);
+        }
+    }
+    from_text(body)
 }
 
 async fn fetch_from(
