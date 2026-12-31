@@ -12,6 +12,7 @@ mod keys;
 pub mod library;
 mod line;
 pub mod login;
+mod lucid;
 mod lyrics;
 pub mod new_releases;
 pub mod palette;
@@ -26,6 +27,7 @@ pub mod sidebar;
 pub mod skin_cards;
 mod soloist;
 pub mod topbar;
+mod tv_mode;
 mod update;
 pub mod widgets;
 pub mod winamp;
@@ -39,6 +41,69 @@ use crate::model::{Action, Loadable, Page, ToastKind};
 use crate::theme::{self, Icon};
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
+    let ctx = ui.ctx().clone();
+    let base_palette = app.palette;
+    let art_tint = app
+        .settings
+        .accent_from_art
+        .then(|| app.now_playing_tint())
+        .flatten();
+    let reduced_motion = app.motion.reduced();
+    let background_enabled = app.settings.album_art_background;
+    let accented_palette = lucid::apply_art_accent(
+        &ctx,
+        base_palette,
+        art_tint,
+        reduced_motion,
+        background_enabled,
+    );
+    app.palette = accented_palette;
+
+    // Paint the wallpaper behind the page and player bar, but not behind
+    // the fixed library sidebar.
+    let window_rect = ui.max_rect();
+    ui.painter()
+        .rect_filled(window_rect, 0.0, base_palette.window);
+    if background_enabled {
+        let sidebar_width = if app.settings.sidebar_visible {
+            app.settings.sidebar_width.min(window_rect.width())
+        } else {
+            0.0
+        };
+        let background_rect = Rect::from_min_max(
+            window_rect.min + vec2(sidebar_width, 0.0),
+            window_rect.max,
+        );
+        let art_colours = app
+            .now_playing_palette()
+            .map(|colours| colours.to_vec())
+            .unwrap_or_default();
+        let artwork_url = app
+            .now_playing()
+            .and_then(|now| now.art_url.or(now.art_small));
+        let artwork = artwork_url.as_deref().and_then(|uri| {
+            app.lyrics_backdrop
+                .texture(&ctx, app.backend.art(), Some(uri))
+                .cloned()
+        });
+        let animate = !reduced_motion
+            && artwork.is_some()
+            && app.now_playing().is_some_and(|now| now.playing);
+        lucid::paint_background(
+            ui,
+            background_rect,
+            &app.palette,
+            &art_colours,
+            artwork.as_ref(),
+            animate,
+        );
+    }
+
+    show_inner(app, ui);
+    app.palette = base_palette;
+}
+
+fn show_inner(app: &mut App, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     let ctx = &ctx;
     theme::apply_corner_style(
@@ -54,6 +119,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let connecting = matches!(app.auth, AuthStatus::Connecting | AuthStatus::Starting)
         || (app.is_connected() && app.user.is_none());
     if !signed_in {
+        if tv_mode::active(ctx) {
+            tv_mode::exit(ctx);
+        }
         player_bar::end_tint_session(ctx);
         login::show(app, ui, connecting);
         keep_room_for_panels(app, ctx);
@@ -72,6 +140,14 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             soloist::onboarding(app, ui);
         }
         keep_room_for_panels(app, ctx);
+        toasts(app, ctx, 20.0);
+        caption_buttons(ui, &app.palette, app.locale);
+        fastframe_titlebar::resize(ui);
+        return;
+    }
+    if tv_mode::active(ctx) {
+        tv_mode::show(app, ui);
+        modals(app, ctx);
         toasts(app, ctx, 20.0);
         caption_buttons(ui, &app.palette, app.locale);
         fastframe_titlebar::resize(ui);
@@ -178,6 +254,7 @@ fn keep_room_for_panels(app: &App, ctx: &Context) {
         return;
     }
     let panels = app.lyrics_fullscreen.is_none()
+        && !tv_mode::active(ctx)
         && app.is_connected()
         && app.user.is_some()
         && app.soloist_view() == crate::app::SoloistView::App;
@@ -351,13 +428,17 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let tint = page_tint(app);
     egui::CentralPanel::default()
-        .frame(Frame::new().fill(palette.window))
+        .frame(Frame::new().fill(Color32::TRANSPARENT))
         .show(ui, |ui| {
             let rect = ui.max_rect();
             let page = app.page().clone();
             let overview = matches!(
                 page,
-                Page::Home | Page::Search | Page::Settings | Page::Queue
+                Page::Home
+                    | Page::Search
+                    | Page::Settings
+                    | Page::RacewaySettings
+                    | Page::Queue
             );
             // The wash belongs to the page's hero, so it scrolls away with
             // it. The page's offset is known once it has been laid out, so
@@ -382,7 +463,10 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
             topbar::show(app, ui);
             // One banner at a time: a song that will not play matters more
             // than a slow app, which waits its turn.
-            if app.dialog.is_none() && page != Page::Settings {
+            if app.dialog.is_none()
+                && page != Page::Settings
+                && page != Page::RacewaySettings
+            {
                 if app.soloist_waiting() {
                     soloist::banner(app, ui);
                 } else if app.audio_key_banner {
@@ -428,6 +512,7 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                                 Page::Radio(seed) => radio::radio(app, ui, &seed),
                                 Page::Queue => queue::page(app, ui),
                                 Page::Settings => settings::show(app, ui),
+                                Page::RacewaySettings => settings::raceway08_show(app, ui),
                             }
                         });
                     if app.dialog.is_none() && !app.show_devices {

@@ -213,6 +213,11 @@ impl AppDirs {
         self.cache.join("lyrics")
     }
 
+    /// User-installed HTTPS lyric provider manifests.
+    pub fn lyrics_plugins_dir(&self) -> PathBuf {
+        self.config.join("lyrics-plugins")
+    }
+
     pub fn playlist_cache_dir(&self) -> PathBuf {
         self.cache.join("playlists")
     }
