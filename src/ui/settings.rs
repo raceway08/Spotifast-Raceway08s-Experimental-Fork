@@ -15,6 +15,7 @@ use super::widgets;
 const PLAYBACK_DIRTY_ID: &str = "playback-settings-dirty";
 pub(crate) const PERSONAL_APP_FOCUS_ID: &str = "focus-personal-app-setup";
 const SETTINGS_FILTER_ID: &str = "settings-filter";
+const SETTINGS_TAB_ID: &str = "spotifast-settings-tab";
 
 use super::skin_cards::{self, Card};
 use crate::skin_previews::BUILT_IN;
@@ -462,6 +463,193 @@ pub(super) fn spotify_access_control(app: &mut App, ui: &mut egui::Ui) {
     }
 }
 
+
+/// Settings added by this fork, kept together so they do not get scattered
+/// through Spotifast's standard settings categories.
+fn custom_settings_page(app: &mut App, ui: &mut egui::Ui, needle: &str) {
+    let palette = app.palette;
+    let locale = app.locale;
+    let mut changed = false;
+
+    let visuals = gettext(locale, "My visuals");
+    let background = gettext(locale, "Album art background");
+    let accent = gettext(locale, "Accent colour from album art");
+    let corner = gettext(locale, "Corner style");
+    let visual_rows = [
+        RowText::new(
+            background.clone(),
+            gettext(locale, "Show the current cover as a blurred background across the entire window."),
+        ),
+        RowText::new(
+            accent.clone(),
+            gettext(locale, "Use colours sampled from the playing cover for interface accents."),
+        ),
+        RowText::new(
+            corner.clone(),
+            gettext(locale, "Choose rounded or square corners for the interface."),
+        ),
+    ];
+    if section_matches(needle, &visuals, &visual_rows) {
+        section(ui, &palette, &visuals, |ui| {
+            filtered_row(ui, &palette, needle, &visuals, &visual_rows[0], |ui| {
+                if widgets::switch(
+                    ui,
+                    &palette,
+                    &background,
+                    &mut app.settings.album_art_background,
+                )
+                .changed()
+                {
+                    changed = true;
+                }
+            });
+            filtered_row(ui, &palette, needle, &visuals, &visual_rows[1], |ui| {
+                if widgets::switch(ui, &palette, &accent, &mut app.settings.accent_from_art)
+                    .changed()
+                {
+                    changed = true;
+                }
+            });
+            filtered_row(ui, &palette, needle, &visuals, &visual_rows[2], |ui| {
+                use crate::settings::CornerStyle;
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    for (choice, label) in [
+                        (CornerStyle::Rounded, gettext(locale, "Rounded")),
+                        (CornerStyle::Square, gettext(locale, "Square")),
+                    ] {
+                        if theme::soft_button(
+                            ui,
+                            &palette,
+                            None,
+                            &label,
+                            app.settings.corner_style == choice,
+                        )
+                        .clicked()
+                            && app.settings.corner_style != choice
+                        {
+                            app.settings.corner_style = choice;
+                            changed = true;
+                        }
+                    }
+                });
+            });
+        });
+    }
+
+    let tv_title = gettext(locale, "TV mode");
+    let tv_rows = [RowText::new(
+        gettext(locale, "Full-screen player"),
+        gettext(locale, "Show large cover art, track details, progress and centered playback controls."),
+    )];
+    if section_matches(needle, &tv_title, &tv_rows) {
+        section(ui, &palette, &tv_title, |ui| {
+            filtered_row(ui, &palette, needle, &tv_title, &tv_rows[0], |ui| {
+                if theme::pill_button(ui, &palette, &gettext(locale, "Enter TV mode"), true)
+                    .clicked()
+                {
+                    super::tv_mode::toggle(app, ui.ctx());
+                }
+            });
+        });
+    }
+
+    let lyrics_title = gettext(locale, "Custom lyric providers");
+    let plugin_dir = app.dirs.lyrics_plugins_dir();
+    let providers = crate::lyrics::installed_providers(&plugin_dir);
+    let import_row = RowText::new(
+        gettext(locale, "Import provider JSON"),
+        gettext(locale, "Install a .json HTTPS provider manifest. The provider returns LRC/plain text or a supported JSON lyrics response."),
+    );
+    let mut import_message = None;
+    if section_matches(needle, &lyrics_title, std::slice::from_ref(&import_row)) {
+        section(ui, &palette, &lyrics_title, |ui| {
+            if theme::soft_button(
+                ui,
+                &palette,
+                Some(Icon::Plus),
+                &gettext(locale, "Import lyric provider"),
+                true,
+            )
+            .clicked()
+            {
+                if let Some(files) = rfd::FileDialog::new()
+                    .set_title("Import lyric provider manifests")
+                    .add_filter("Spotifast lyric provider", &["json"])
+                    .pick_files()
+                {
+                    let mut imported = 0usize;
+                    let mut errors = Vec::new();
+                    for file in files {
+                        match crate::lyrics::install_provider_file(&file, &plugin_dir) {
+                            Ok(_) => imported += 1,
+                            Err(error) => errors.push(format!("{}: {error}", file.display())),
+                        }
+                    }
+                    import_message = Some(if errors.is_empty() {
+                        format!("Imported {imported} provider(s).")
+                    } else {
+                        format!("Imported {imported}; {} file(s) failed: {}", errors.len(), errors.join("; "))
+                    });
+                }
+            }
+            if let Some(message) = import_message.as_deref() {
+                theme::subtle(ui, &palette, message);
+            }
+            theme::subtle(
+                ui,
+                &palette,
+                "Provider manifests are JSON configuration files, not executable scripts. HTTPS endpoints only.",
+            );
+            ui.add_space(8.0);
+            if providers.is_empty() {
+                theme::subtle(ui, &palette, "No custom lyric providers installed.");
+            }
+            for provider in &providers {
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        theme::text(ui, &provider.name, theme::semibold(14.0), palette.text);
+                        theme::text(ui, &provider.endpoint, theme::regular(12.0), palette.secondary);
+                    });
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if theme::soft_button(
+                            ui,
+                            &palette,
+                            Some(Icon::Trash),
+                            &gettext(locale, "Remove"),
+                            false,
+                        )
+                        .clicked()
+                        {
+                            if let Err(error) = std::fs::remove_file(&provider.path) {
+                                import_message = Some(format!("Could not remove provider: {error}"));
+                            }
+                        }
+                    });
+                });
+                ui.add_space(8.0);
+            }
+            if theme::soft_button(
+                ui,
+                &palette,
+                Some(Icon::ExternalLink),
+                &gettext(locale, "Provider manifest format"),
+                false,
+            )
+            .clicked()
+            {
+                app.actions.push(Action::OpenUrl(
+                    "https://github.com/raceway08/Spotifast-Raceway08s-Experimental-Fork/blob/feature/lucid-visuals-tv/docs/custom-lyrics-providers.md".into(),
+                ));
+            }
+        });
+    }
+
+    if changed {
+        app.mark_settings_dirty();
+    }
+}
+
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let locale = app.locale;
@@ -491,7 +679,41 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     );
     let needle = filter.trim().to_lowercase();
     ui.data_mut(|data| data.insert_temp(egui::Id::unique(SETTINGS_FILTER_ID), filter));
+    ui.add_space(8.0);
+    let tab_id = egui::Id::unique(SETTINGS_TAB_ID);
+    let mut custom_tab = ui
+        .data(|data| data.get_temp::<bool>(tab_id))
+        .unwrap_or(false);
+    ui.horizontal(|ui| {
+        if theme::soft_button(
+            ui,
+            &palette,
+            None,
+            &gettext(locale, "All settings"),
+            !custom_tab,
+        )
+        .clicked()
+        {
+            custom_tab = false;
+        }
+        if theme::soft_button(
+            ui,
+            &palette,
+            None,
+            &gettext(locale, "My settings"),
+            custom_tab,
+        )
+        .clicked()
+        {
+            custom_tab = true;
+        }
+    });
+    ui.data_mut(|data| data.insert_temp(tab_id, custom_tab));
     ui.add_space(4.0);
+    if custom_tab {
+        custom_settings_page(app, ui, &needle);
+        return;
+    }
     let dirty_id = egui::Id::unique(PLAYBACK_DIRTY_ID);
     let mut playback_dirty = ui
         .data(|data| data.get_temp::<bool>(dirty_id))
@@ -1266,7 +1488,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 locale,
                 "Use the current cover's colour on pages and the player bar.",
             ),
-        ),
+        )
+        .when(false),
         RowText::new(
             sidebar_compact.clone(),
             gettext(locale, "Show names without covers in the sidebar."),
@@ -1328,7 +1551,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         RowText::new(
             gettext(locale, "Corner style"),
             gettext(locale, "Choose rounded or square corners for the interface."),
-        ),
+        )
+        .when(false),
     ];
     for index in [8, 9, 10] {
         appearance_rows[index].available &= visualizers;
