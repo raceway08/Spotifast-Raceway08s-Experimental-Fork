@@ -421,7 +421,11 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
             let page = app.page().clone();
             let overview = matches!(
                 page,
-                Page::Home | Page::Search | Page::Settings | Page::RacewaySettings | Page::Queue
+                Page::Home
+                    | Page::Search
+                    | Page::Settings
+                    | Page::RacewaySettings
+                    | Page::Queue
             );
             // The wash belongs to the page's hero, so it scrolls away with
             // it. The page's offset is known once it has been laid out, so
