@@ -59,36 +59,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     );
     app.palette = accented_palette;
 
-    // Paint before any panels are laid out, so the same artwork fills the
-    // sidebar, page, top bar and player bar instead of only the central page.
-    let rect = ui.max_rect();
-    ui.painter().rect_filled(rect, 0.0, app.palette.window);
-    if background_enabled {
-        let art_colours = app
-            .now_playing_palette()
-            .map(|colours| colours.to_vec())
-            .unwrap_or_default();
-        let artwork_url = app
-            .now_playing()
-            .and_then(|now| now.art_url.or(now.art_small));
-        let artwork = artwork_url.as_deref().and_then(|uri| {
-            app.lyrics_backdrop
-                .texture(&ctx, app.backend.art(), Some(uri))
-                .cloned()
-        });
-        let animate = !reduced_motion
-            && artwork.is_some()
-            && app.now_playing().is_some_and(|now| now.playing);
-        lucid::paint_background(
-            ui,
-            rect,
-            &app.palette,
-            &art_colours,
-            artwork.as_ref(),
-            animate,
-        );
-    }
-
+    // The central content panel owns the normal album-art background. The
+    // sidebar and player bar keep their own surfaces.
     show_inner(app, ui);
     app.palette = base_palette;
 }
@@ -421,10 +393,35 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
         .frame(Frame::new().fill(Color32::TRANSPARENT))
         .show(ui, |ui| {
             let rect = ui.max_rect();
+            if app.settings.album_art_background {
+                let art_colours = app
+                    .now_playing_palette()
+                    .map(|colours| colours.to_vec())
+                    .unwrap_or_default();
+                let artwork_url = app
+                    .now_playing()
+                    .and_then(|now| now.art_url.or(now.art_small));
+                let artwork = artwork_url.as_deref().and_then(|uri| {
+                    app.lyrics_backdrop
+                        .texture(ui.ctx(), app.backend.art(), Some(uri))
+                        .cloned()
+                });
+                let animate = !app.motion.reduced()
+                    && artwork.is_some()
+                    && app.now_playing().is_some_and(|now| now.playing);
+                lucid::paint_background(
+                    ui,
+                    rect,
+                    &palette,
+                    &art_colours,
+                    artwork.as_ref(),
+                    animate,
+                );
+            }
             let page = app.page().clone();
             let overview = matches!(
                 page,
-                Page::Home | Page::Search | Page::Settings | Page::Queue
+                Page::Home | Page::Search | Page::Settings | Page::RacewaySettings | Page::Queue
             );
             // The wash belongs to the page's hero, so it scrolls away with
             // it. The page's offset is known once it has been laid out, so
@@ -449,7 +446,10 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
             topbar::show(app, ui);
             // One banner at a time: a song that will not play matters more
             // than a slow app, which waits its turn.
-            if app.dialog.is_none() && page != Page::Settings {
+            if app.dialog.is_none()
+                && page != Page::Settings
+                && page != Page::RacewaySettings
+            {
                 if app.soloist_waiting() {
                     soloist::banner(app, ui);
                 } else if app.audio_key_banner {
@@ -495,6 +495,7 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                                 Page::Radio(seed) => radio::radio(app, ui, &seed),
                                 Page::Queue => queue::page(app, ui),
                                 Page::Settings => settings::show(app, ui),
+                                Page::RacewaySettings => settings::raceway08_show(app, ui),
                             }
                         });
                     if app.dialog.is_none() && !app.show_devices {
